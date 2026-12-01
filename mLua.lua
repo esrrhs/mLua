@@ -172,7 +172,7 @@ function lua_to_cpp.create_layout_array_meta_func(layout_member)
             return function(t, pos)
                 pos = pos + 1
                 local value = core_cpp_table_array_container_get_int32(t, pos)
-                if value then
+                if value ~= nil then
                     return pos, value
                 end
             end, t, 0
@@ -188,7 +188,7 @@ function lua_to_cpp.create_layout_array_meta_func(layout_member)
             return function(t, pos)
                 pos = pos + 1
                 local value = core_cpp_table_array_container_get_uint32(t, pos)
-                if value then
+                if value ~= nil then
                     return pos, value
                 end
             end, t, 0
@@ -204,7 +204,7 @@ function lua_to_cpp.create_layout_array_meta_func(layout_member)
             return function(t, pos)
                 pos = pos + 1
                 local value = core_cpp_table_array_container_get_int64(t, pos)
-                if value then
+                if value ~= nil then
                     return pos, value
                 end
             end, t, 0
@@ -220,13 +220,13 @@ function lua_to_cpp.create_layout_array_meta_func(layout_member)
             return function(t, pos)
                 pos = pos + 1
                 local value = core_cpp_table_array_container_get_uint64(t, pos)
-                if value then
+                if value ~= nil then
                     return pos, value
                 end
             end, t, 0
         end
     elseif key == "float" then
-        newindex_func = function(t, pos, value)
+        index_func = function(t, pos)
             return core_cpp_table_array_container_get_float(t, pos)
         end
         newindex_func = function(t, pos, value)
@@ -236,7 +236,7 @@ function lua_to_cpp.create_layout_array_meta_func(layout_member)
             return function(t, pos)
                 pos = pos + 1
                 local value = core_cpp_table_array_container_get_float(t, pos)
-                if value then
+                if value ~= nil then
                     return pos, value
                 end
             end, t, 0
@@ -252,7 +252,7 @@ function lua_to_cpp.create_layout_array_meta_func(layout_member)
             return function(t, pos)
                 pos = pos + 1
                 local value = core_cpp_table_array_container_get_double(t, pos)
-                if value then
+                if value ~= nil then
                     return pos, value
                 end
             end, t, 0
@@ -268,7 +268,7 @@ function lua_to_cpp.create_layout_array_meta_func(layout_member)
             return function(t, pos)
                 pos = pos + 1
                 local value = core_cpp_table_array_container_get_bool(t, pos)
-                if value then
+                if value ~= nil then
                     return pos, value
                 end
             end, t, 0
@@ -284,7 +284,7 @@ function lua_to_cpp.create_layout_array_meta_func(layout_member)
             return function(t, pos)
                 pos = pos + 1
                 local value = core_cpp_table_array_container_get_string(t, pos)
-                if value then
+                if value ~= nil then
                     return pos, value
                 end
             end, t, 0
@@ -303,7 +303,7 @@ function lua_to_cpp.create_layout_array_meta_func(layout_member)
             return function(t, pos)
                 pos = pos + 1
                 local value = core_cpp_table_array_container_get_obj(t, pos)
-                if value then
+                if value ~= nil then
                     return pos, value
                 end
             end, t, 0

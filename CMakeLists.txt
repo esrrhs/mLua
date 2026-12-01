@@ -45,6 +45,44 @@ endif()
 
 message(STATUS "Lua include dir: ${LUA_INCLUDE_DIR}")
 message(STATUS "Lua libraries:   ${LUA_LIBRARIES}")
+if(LUA_VERSION_STRING)
+    message(STATUS "Lua library version: ${LUA_VERSION_STRING}")
+endif()
+
+# Prefer an interpreter whose X.Y version matches the headers/library FindLua selected.
+set(_mlua_lua_names)
+if(LUA_VERSION_MAJOR AND LUA_VERSION_MINOR)
+    list(APPEND _mlua_lua_names
+        lua${LUA_VERSION_MAJOR}.${LUA_VERSION_MINOR}
+        lua${LUA_VERSION_MAJOR}${LUA_VERSION_MINOR}
+    )
+endif()
+list(APPEND _mlua_lua_names lua)
+find_program(LUA_EXECUTABLE NAMES ${_mlua_lua_names})
+
+if(LUA_EXECUTABLE AND LUA_VERSION_MAJOR AND LUA_VERSION_MINOR)
+    execute_process(
+        COMMAND ${LUA_EXECUTABLE} -e "print(_VERSION)"
+        OUTPUT_VARIABLE _mlua_lua_exe_version
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        RESULT_VARIABLE _mlua_lua_exe_status
+        ERROR_VARIABLE _mlua_lua_exe_error
+    )
+    set(_mlua_lua_lib_xy "Lua ${LUA_VERSION_MAJOR}.${LUA_VERSION_MINOR}")
+    if(NOT _mlua_lua_exe_status EQUAL 0)
+        message(WARNING
+            "Failed to query Lua interpreter version (${LUA_EXECUTABLE}): ${_mlua_lua_exe_error}")
+    elseif(NOT _mlua_lua_exe_version STREQUAL "${_mlua_lua_lib_xy}")
+        message(FATAL_ERROR
+            "Lua interpreter and development library versions differ: "
+            "${LUA_EXECUTABLE} reports '${_mlua_lua_exe_version}', "
+            "but the development library is ${_mlua_lua_lib_xy} "
+            "(headers: ${LUA_INCLUDE_DIR}, libs: ${LUA_LIBRARIES}). "
+            "Install a matching interpreter or pass -DLUA_EXECUTABLE=...")
+    else()
+        message(STATUS "Lua interpreter: ${LUA_EXECUTABLE} (${_mlua_lua_exe_version})")
+    endif()
+endif()
 
 set(MLUA_CORE_SOURCES
     core.cpp
@@ -100,37 +138,38 @@ enable_testing()
 
 # Prefer the Lua interpreter so libmluacore.so is loaded once via require()
 # (linking it into test_bin and also requiring it can double-free on exit).
-find_program(LUA_EXECUTABLE NAMES lua lua5.4 lua5.3 lua5.2 lua5.1)
-if(LUA_EXECUTABLE)
-    add_test(
-        NAME quick_archiver_test
-        COMMAND ${CMAKE_COMMAND} -E env
-            "LUA_CPATH=${CMAKE_SOURCE_DIR}/?.so;${CMAKE_BINARY_DIR}/bin/?.so;;"
-            "LUA_PATH=${CMAKE_SOURCE_DIR}/?.lua;${CMAKE_SOURCE_DIR}/test/?.lua;;"
-            ${LUA_EXECUTABLE} ${CMAKE_SOURCE_DIR}/test/test_quick_archiver.lua
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/test
-    )
-    add_test(
-        NAME static_perf_test
-        COMMAND ${CMAKE_COMMAND} -E env
-            "LUA_CPATH=${CMAKE_SOURCE_DIR}/?.so;${CMAKE_BINARY_DIR}/bin/?.so;;"
-            "LUA_PATH=${CMAKE_SOURCE_DIR}/?.lua;${CMAKE_SOURCE_DIR}/test/?.lua;;"
-            ${LUA_EXECUTABLE} ${CMAKE_SOURCE_DIR}/test/test_static_perf.lua
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/test
-    )
-else()
+# LUA_EXECUTABLE is resolved above and checked against the development library version.
+if(NOT LUA_EXECUTABLE)
     message(WARNING "Lua interpreter not found; falling back to test_bin for tests")
-    add_test(
-        NAME quick_archiver_test
-        COMMAND $<TARGET_FILE:test_bin> ${CMAKE_SOURCE_DIR}/test/test_quick_archiver.lua
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/test
-    )
-    add_test(
-        NAME static_perf_test
-        COMMAND $<TARGET_FILE:test_bin> ${CMAKE_SOURCE_DIR}/test/test_static_perf.lua
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/test
-    )
 endif()
+
+# Register a Lua test with the same module search paths used by the demos.
+function(mlua_add_lua_test test_name script timeout_secs)
+    if(LUA_EXECUTABLE)
+        add_test(
+            NAME ${test_name}
+            COMMAND ${CMAKE_COMMAND} -E env
+                "LUA_CPATH=${CMAKE_SOURCE_DIR}/?.so;${CMAKE_BINARY_DIR}/bin/?.so;;"
+                "LUA_PATH=${CMAKE_SOURCE_DIR}/?.lua;${CMAKE_SOURCE_DIR}/test/?.lua;;"
+                ${LUA_EXECUTABLE} ${CMAKE_SOURCE_DIR}/test/${script}
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/test
+        )
+    else()
+        add_test(
+            NAME ${test_name}
+            COMMAND $<TARGET_FILE:test_bin> ${CMAKE_SOURCE_DIR}/test/${script}
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/test
+        )
+    endif()
+    set_tests_properties(${test_name} PROPERTIES TIMEOUT ${timeout_secs})
+endfunction()
+
+# Interactive scripts (test_cpp_table.lua, test_dynamic_perf.lua) stay manual.
+# *_auto.lua tests are asserted, deterministic, and non-interactive.
+mlua_add_lua_test(quick_archiver_test test_quick_archiver.lua 60)
+mlua_add_lua_test(static_perf_test test_static_perf.lua 30)
+mlua_add_lua_test(quick_archiver_auto_test test_quick_archiver_auto.lua 30)
+mlua_add_lua_test(cpp_table_auto_test test_cpp_table_auto.lua 30)
 
 # Optionally build Go tools if Go is available (same pattern as pLua)
 find_program(GO_EXECUTABLE go)

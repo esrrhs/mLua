@@ -9,6 +9,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lua_version: ["5.3", "5.4"]
 
     steps:
     - name: Checkout repository
@@ -17,11 +21,43 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y cmake build-essential lua5.3 liblua5.3-dev \
+        sudo apt-get install -y cmake build-essential \
+          lua${{ matrix.lua_version }} liblua${{ matrix.lua_version }}-dev \
           graphviz google-perftools golang-go
-        sudo update-alternatives --install /usr/bin/lua lua /usr/bin/lua5.3 100 || true
-        lua -v || lua5.3 -v
+        sudo update-alternatives --install /usr/bin/lua lua /usr/bin/lua${{ matrix.lua_version }} 100
+        sudo update-alternatives --set lua /usr/bin/lua${{ matrix.lua_version }}
+        lua -v
         go version
+
+    - name: Verify Lua interpreter matches development headers
+      run: |
+        set -euo pipefail
+        LUA_VER="${{ matrix.lua_version }}"
+        EXE_VER="$(lua -e 'print(_VERSION)')"
+        HEADER=""
+        for candidate in "/usr/include/lua${LUA_VER}/lua.h" /usr/include/lua.h; do
+          if [ -f "${candidate}" ]; then
+            HEADER="${candidate}"
+            break
+          fi
+        done
+        if [ -z "${HEADER}" ]; then
+          echo "Could not find lua.h for Lua ${LUA_VER}"
+          exit 1
+        fi
+        MAJOR="$(sed -n 's/^#define[[:space:]]*LUA_VERSION_MAJOR[[:space:]]*"\([0-9]*\)".*/\1/p' "${HEADER}")"
+        MINOR="$(sed -n 's/^#define[[:space:]]*LUA_VERSION_MINOR[[:space:]]*"\([0-9]*\)".*/\1/p' "${HEADER}")"
+        HDR_VER="Lua ${MAJOR}.${MINOR}"
+        echo "Interpreter: ${EXE_VER}"
+        echo "Headers:     ${HDR_VER} (${HEADER})"
+        if [ "${EXE_VER}" != "Lua ${LUA_VER}" ]; then
+          echo "Interpreter version ${EXE_VER} does not match job Lua ${LUA_VER}"
+          exit 1
+        fi
+        if [ "${HDR_VER}" != "Lua ${LUA_VER}" ]; then
+          echo "Header version ${HDR_VER} does not match job Lua ${LUA_VER}"
+          exit 1
+        fi
 
     - name: Build and test
       run: |
@@ -31,7 +67,7 @@ jobs:
     - name: Run profiling demo and visualization tools
       run: |
         cd test
-        lua test_static_perf.lua || lua5.3 test_static_perf.lua
+        lua test_static_perf.lua
         cd ../tools
         chmod +x ./show.sh
         ./show.sh ../test

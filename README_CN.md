@@ -40,6 +40,21 @@ ctest --test-dir build --output-on-failure
 * `build/bin/test_bin` — Lua 测试运行器
 * `build/bin/plua` / `build/bin/proto` — Go 工具（环境有 Go 时自动编译）
 
+## 测试
+`./build.sh`（或 `ctest --test-dir build --output-on-failure`）会运行 CTest 套件。
+
+* **自动化回归测试**（带断言、非交互、耗时短）：
+  * `test/test_quick_archiver_auto.lua` — 序列化 / 反序列化往返（空表、嵌套表、类型与二进制字符串等）、异常输入，以及超长 / 截断载荷
+  * `test/test_cpp_table_auto.lua` — C++ Table 的读写、嵌套字段、int64 / float / double 数组、map（含缺失的 `uint32` 值）、遍历 `false` / `0`，以及错误路径
+* **演示 / benchmark 脚本**（手工运行；前两个也会注册到 CTest，但只打印结果、不做断言）：
+  * `test/test_quick_archiver.lua`
+  * `test/test_static_perf.lua`
+  * `test/test_cpp_table.lua`（交互式）
+  * `test/test_dynamic_perf.lua`
+
+每个已注册测试都设置了 CTest timeout（归档演示 60 秒，其余 30 秒）。
+CI 会在 Ubuntu 上分别用 Lua 5.3 和 Lua 5.4 构建并跑测试，并校验解释器与开发头文件版本一致。
+
 ## 使用方法
 
 ### 1. Lua Table 固化到 C++

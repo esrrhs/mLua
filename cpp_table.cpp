@@ -1152,7 +1152,7 @@ int cpp_table_array_container_set_normal(lua_State *L) {
             return 0;
         }
         T value = lua_tointeger(L, 3);
-        ret = array->Set<int32_t>(idx, value, is_nil);
+        ret = array->Set<T>(idx, value, is_nil);
     } else if constexpr (std::is_same<T, bool>::value) {
         if (lua_type(L, 3) != LUA_TBOOLEAN && lua_type(L, 3) != LUA_TNIL) {
             luaL_error(L, "cpp_table_array_container_set_normal: invalid value type %d", lua_type(L, 3));
@@ -1166,7 +1166,7 @@ int cpp_table_array_container_set_normal(lua_State *L) {
             return 0;
         }
         T value = lua_tonumber(L, 3);
-        ret = array->Set<float>(idx, value, is_nil);
+        ret = array->Set<T>(idx, value, is_nil);
     } else {
         luaL_error(L, "cpp_table_array_container_set_normal: invalid type %s %s", array->GetName().data(),
                    typeid(T).name());
@@ -1450,6 +1450,7 @@ int cpp_table_map_container_get_by(lua_State *L, MapPtr map, K key, int value_me
         case mt_uint32: {
             auto ret = cpp_table_map_container_get_map_value32(map, key, is_nil);
             if (is_nil) {
+                lua_pushnil(L);
                 return 1;
             }
             lua_pushinteger(L, ret.m_u32);

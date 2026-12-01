@@ -40,6 +40,21 @@ Artifacts:
 * `build/bin/test_bin` — Lua test runner
 * `build/bin/plua` / `build/bin/proto` — Go tools (built automatically when Go is available)
 
+## Testing
+`./build.sh` (or `ctest --test-dir build --output-on-failure`) runs the CTest suite.
+
+* **Automated regression tests** (asserted, non-interactive, fast):
+  * `test/test_quick_archiver_auto.lua` — serialize / deserialize round-trips (empty and nested tables, typed and binary strings), invalid input, and truncated / oversized payloads
+  * `test/test_cpp_table_auto.lua` — C++ table get/set, nested fields, int64 / float / double arrays, maps (including missing `uint32` values), iteration over `false` / `0`, and error cases
+* **Demo / benchmark scripts** for manual use (the first two are also registered with CTest but only print results):
+  * `test/test_quick_archiver.lua`
+  * `test/test_static_perf.lua`
+  * `test/test_cpp_table.lua` (interactive)
+  * `test/test_dynamic_perf.lua`
+
+CTest applies a timeout to each registered test (60s for the archiver demo, 30s otherwise).
+CI builds and tests on Ubuntu with Lua 5.3 and Lua 5.4, and checks that the interpreter matches the development headers.
+
 ## Usage
 
 ### 1. Pin Lua tables into C++

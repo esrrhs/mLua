@@ -47,6 +47,7 @@ private:
     size_t m_buffer_size = 0;
     size_t m_lz_buffer_size = 0;
     size_t m_pos = 0;
+    size_t m_data_size = 0;
     size_t m_table_depth = 0;
     size_t m_lz_threshold = 0;
     int m_lz_acceleration = 1;

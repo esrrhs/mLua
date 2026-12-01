@@ -84,17 +84,30 @@ int QuickArchiver::Load(lua_State *L) {
     data++;
     size--;
 
+    if (size == 0) {
+        LERR("Load: empty payload");
+        return 0;
+    }
+
     if (lz) {
         int lz_size = LZ4_decompress_safe(data, m_buffer, size, m_buffer_size);
         if (lz_size <= 0) {
             LERR("Load: lz decompress failed");
             return 0;
         }
-        size = lz_size;
+        size = (size_t) lz_size;
     } else {
+        // Uncompressed path copies the payload into the reusable buffer.
+        // Reject inputs larger than the configured max to avoid overflow.
+        if (size > m_buffer_size) {
+            LERR("Load: data size %zu exceeds max buffer size %zu", size, m_buffer_size);
+            return 0;
+        }
         memcpy(m_buffer, data, size);
     }
 
+    // Bound subsequent LoadValue reads to the actual payload, not the allocation.
+    m_data_size = size;
     m_loaded_string.clear();
     m_pos = 0;
     if (!LoadValue(L, true)) {
@@ -182,7 +195,7 @@ bool QuickArchiver::LoadValue(lua_State *L, bool can_be_nil) {
         return false;
     }
 
-    if (m_pos >= m_buffer_size) {
+    if (m_pos >= m_data_size) {
         LERR("LoadValue: buffer overflow");
         return false;
     }
@@ -201,7 +214,7 @@ bool QuickArchiver::LoadValue(lua_State *L, bool can_be_nil) {
             lua_pushnil(L);
             return true;
         case Type::number: {
-            if (m_pos + sizeof(double) > m_buffer_size) {
+            if (m_pos + sizeof(double) > m_data_size) {
                 LERR("LoadValue: buffer overflow");
                 return false;
             }
@@ -213,7 +226,7 @@ bool QuickArchiver::LoadValue(lua_State *L, bool can_be_nil) {
         }
         case Type::integer: {
             int len = (type >> 4) & 0x0F;
-            if (m_pos + len > m_buffer_size) {
+            if (m_pos + len > m_data_size) {
                 LERR("LoadValue: buffer overflow");
                 return false;
             }
@@ -230,6 +243,10 @@ bool QuickArchiver::LoadValue(lua_State *L, bool can_be_nil) {
             return true;
         case Type::string_idx: {
             int len = (type >> 4) & 0x0F;
+            if (m_pos + len > m_data_size) {
+                LERR("LoadValue: buffer overflow");
+                return false;
+            }
             int64_t idx = 0;
             LOAD_INT(idx, len);
             if (idx < 0 || idx >= (int) m_loaded_string.size()) {
@@ -241,9 +258,13 @@ bool QuickArchiver::LoadValue(lua_State *L, bool can_be_nil) {
         }
         case Type::string: {
             int len = (type >> 4) & 0x0F;
+            if (m_pos + len > m_data_size) {
+                LERR("LoadValue: buffer overflow");
+                return false;
+            }
             int64_t size = 0;
             LOAD_INT(size, len);
-            if (m_pos + size > m_buffer_size) {
+            if (size < 0 || m_pos + (size_t) size > m_data_size) {
                 LERR("LoadValue: buffer overflow");
                 return false;
             }
@@ -253,9 +274,17 @@ bool QuickArchiver::LoadValue(lua_State *L, bool can_be_nil) {
             return true;
         }
         case Type::table_hash: {
+            if (m_pos + sizeof(int) > m_data_size) {
+                LERR("LoadValue: buffer overflow");
+                return false;
+            }
             int kv_count = 0;
             memcpy(&kv_count, &m_buffer[m_pos], sizeof(int));
             m_pos += sizeof(int);
+            if (kv_count < 0) {
+                LERR("LoadValue: invalid table size %d", kv_count);
+                return false;
+            }
             lua_createtable(L, 0, kv_count);
             for (int i = 0; i < kv_count; i++) {
                 if (!LoadValue(L, false)) {
@@ -269,9 +298,17 @@ bool QuickArchiver::LoadValue(lua_State *L, bool can_be_nil) {
             return true;
         }
         case Type::table_array: {
+            if (m_pos + sizeof(int) > m_data_size) {
+                LERR("LoadValue: buffer overflow");
+                return false;
+            }
             int kv_count = 0;
             memcpy(&kv_count, &m_buffer[m_pos], sizeof(int));
             m_pos += sizeof(int);
+            if (kv_count < 0) {
+                LERR("LoadValue: invalid table size %d", kv_count);
+                return false;
+            }
             lua_createtable(L, kv_count, 0);
             for (int i = 0; i < kv_count; i++) {
                 if (!LoadValue(L, false)) {
