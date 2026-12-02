@@ -28,9 +28,20 @@ jobs:
         sudo apt-get install -y cmake build-essential \
           lua${{ matrix.lua_version }} liblua${{ matrix.lua_version }}-dev \
           graphviz libgoogle-perftools-dev golang-go
-        sudo update-alternatives --install /usr/bin/lua lua /usr/bin/lua${{ matrix.lua_version }} 100
-        sudo update-alternatives --set lua /usr/bin/lua${{ matrix.lua_version }}
+        # Ubuntu 26.04 registers /usr/bin/lua under the lua-interpreter
+        # alternatives group, so --install ... lua conflicts with it.
+        # Each matrix job installs only one Lua version, which already
+        # owns /usr/bin/lua; select that group when present.
+        if update-alternatives --query lua-interpreter >/dev/null 2>&1; then
+          sudo update-alternatives --set lua-interpreter "/usr/bin/lua${{ matrix.lua_version }}"
+        elif update-alternatives --query lua >/dev/null 2>&1; then
+          sudo update-alternatives --set lua "/usr/bin/lua${{ matrix.lua_version }}"
+        fi
         lua -v
+        if [ "$(lua -e 'print(_VERSION)')" != "Lua ${{ matrix.lua_version }}" ]; then
+          echo "lua points to $(lua -e 'print(_VERSION)'), expected Lua ${{ matrix.lua_version }}"
+          exit 1
+        fi
         go version
         if ! command -v pprof >/dev/null 2>&1 && ! command -v google-pprof >/dev/null 2>&1; then
           go install github.com/google/pprof@latest
