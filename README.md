@@ -122,7 +122,7 @@ The `tools/` directory converts `.pro` profile data into FlameGraph SVGs and cal
 ### Prerequisites (Optional)
 - **FlameGraph**: `show.sh` will automatically fetch `flamegraph.pl` from GitHub if not found locally or in `PATH`. On CentOS/RHEL, you may need `yum install perl-open`.
 - **Graphviz** (for call graph PNG): `sudo apt install graphviz` / `sudo yum install graphviz`
-- **pprof** (for call graph DOT/PNG): `sudo apt install google-perftools` / `sudo yum install gperftools`
+- **pprof** (for call graph DOT/PNG): `sudo apt install libgoogle-perftools-dev` / `sudo yum install gperftools-devel`. Ubuntu 26.04 dropped the `google-perftools` package that used to ship `google-pprof`; install the CLI with `go install github.com/google/pprof@latest` and add `$(go env GOPATH)/bin` to `PATH`.
 
 ### Generate Visualizations
 ```bash

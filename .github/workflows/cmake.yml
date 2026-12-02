@@ -21,13 +21,30 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get update
+        # Ubuntu 26.04 (ubuntu-latest) dropped the google-perftools binary
+        # package that used to ship google-pprof. The remaining library
+        # package is libgoogle-perftools-dev; install the official Go pprof
+        # CLI so the profiling visualization step can still generate graphs.
         sudo apt-get install -y cmake build-essential \
           lua${{ matrix.lua_version }} liblua${{ matrix.lua_version }}-dev \
-          graphviz google-perftools golang-go
+          graphviz libgoogle-perftools-dev golang-go
         sudo update-alternatives --install /usr/bin/lua lua /usr/bin/lua${{ matrix.lua_version }} 100
         sudo update-alternatives --set lua /usr/bin/lua${{ matrix.lua_version }}
         lua -v
         go version
+        if ! command -v pprof >/dev/null 2>&1 && ! command -v google-pprof >/dev/null 2>&1; then
+          go install github.com/google/pprof@latest
+        fi
+        echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+        export PATH="$(go env GOPATH)/bin:$PATH"
+        if command -v pprof >/dev/null 2>&1; then
+          command -v pprof
+        elif command -v google-pprof >/dev/null 2>&1; then
+          command -v google-pprof
+        else
+          echo "pprof is required for the profiling visualization step"
+          exit 1
+        fi
 
     - name: Verify Lua interpreter matches development headers
       run: |
